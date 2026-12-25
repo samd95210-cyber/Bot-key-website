@@ -1,0 +1,22 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Admin</title><style>
+:root{color-scheme:dark}*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;color:#fff;min-height:100vh;background:#101540;padding:80px 16px 100px}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 15% 20%,#ff5fa2 0,transparent 38%),radial-gradient(circle at 90% 35%,#2ee6d6 0,transparent 40%),radial-gradient(circle at 35% 90%,#6a5cff 0,transparent 50%)}
+main{max-width:440px;margin:auto;display:grid;gap:14px}
+.g{background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.07));backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 -1px 1px rgba(255,255,255,.2),0 16px 40px rgba(0,0,30,.28);border-radius:28px;padding:20px}
+h1{font-size:30px;letter-spacing:-.02em}p{line-height:1.5;opacity:.85;margin-top:6px}
+button,input,textarea{font:inherit;color:#fff;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.16);border-radius:99px;padding:13px 18px;width:100%;margin-top:10px}
+textarea{border-radius:18px;min-height:110px}button{cursor:pointer;font-weight:600}button.main{background:#fff;color:#171a4a}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff}
+</style></head><body><main>
+<section class="g"><h1>Admin</h1><input type="password" id="pw" placeholder="Admin password"><button class="main" id="login">Open</button><p id="msg" role="status"></p></section>
+<section class="g"><p>Add keys, one per line</p><textarea id="keys"></textarea><button class="main" id="add">Add keys</button></section>
+<section class="g"><p>Ad codes (changes go live within 30 seconds)</p><textarea id="top" placeholder="Top banner code"></textarea><textarea id="bottom" placeholder="Bottom banner code"></textarea><textarea id="full" placeholder="Full-screen ad code"></textarea><button class="main" id="ads" disabled>Save ads</button></section>
+</main><script>
+const $=id=>document.getElementById(id);
+async function api(p,b={}){const r=await fetch("/api/admin/"+p,{method:"POST",headers:{"x-secret":$("pw").value},body:JSON.stringify(b)});const d=await r.json();if(!r.ok)throw d;return d}
+const run=f=>async()=>{try{await f()}catch(e){$("msg").textContent=e.error||"Request failed."}};
+$("login").onclick=run(async()=>{const d=await api("info");for(const n in d.ads)$(n).value=d.ads[n];$("ads").disabled=false;$("msg").textContent=d.unused+" keys left of "+d.total});
+$("add").onclick=run(async()=>{const d=await api("keys",{keys:$("keys").value});$("keys").value="";$("msg").textContent=d.added+" keys added";alert(d.added+" keys added")});
+$("ads").onclick=run(async()=>{await api("ads",{top:$("top").value,bottom:$("bottom").value,full:$("full").value});alert("Ads saved")});
+</script></body></html>

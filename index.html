@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Get your key</title><style>
+:root{color-scheme:dark}*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"SF Pro Display",system-ui,sans-serif;color:#fff;min-height:100vh;background:#101540;padding:80px 16px 100px}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(circle at 15% 20%,#ff5fa2 0,transparent 38%),radial-gradient(circle at 90% 35%,#2ee6d6 0,transparent 40%),radial-gradient(circle at 35% 90%,#6a5cff 0,transparent 50%)}
+main{max-width:440px;margin:auto;display:grid;gap:14px}
+.g{background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.07));backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 -1px 1px rgba(255,255,255,.2),0 16px 40px rgba(0,0,30,.28);border-radius:28px;padding:20px}
+h1{font-size:30px;letter-spacing:-.02em}p{line-height:1.5;opacity:.85;margin-top:6px}
+button,input,textarea{font:inherit;color:#fff;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.16);border-radius:99px;padding:13px 18px;width:100%;margin-top:10px}
+textarea{border-radius:18px;min-height:110px}button{cursor:pointer;font-weight:600}button.main{background:#fff;color:#171a4a}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #fff}
+.bar{position:fixed;left:10px;right:10px;padding:6px;border-radius:22px;z-index:2;display:none}.top{top:10px}.bot{bottom:10px}
+iframe{border:0;width:100%;height:60px;display:block}
+.dots{display:flex;gap:8px;margin:18px 0 6px}.dots i{flex:1;height:8px;border-radius:9px;background:rgba(255,255,255,.22)}.dots i.on{background:#fff}
+#key{font-size:19px;font-weight:700;word-break:break-all;text-align:center;margin-top:14px}
+#modal{position:fixed;inset:0;z-index:5;display:none;place-items:center;padding:16px;background:rgba(10,12,45,.6)}#modal .g{width:100%;max-width:440px}#full{height:55vh;margin-top:10px}
+</style></head><body>
+<div class="g bar top" id="topBar"></div>
+<main>
+<section class="g"><h1>Get your key</h1><p>Watch 3 short ads to unlock one key. You can get one every 24 hours.</p>
+<div class="dots"><i></i><i></i><i></i></div>
+<button class="main" id="act" disabled>Loading</button>
+<div id="key"></div><button id="copy" hidden>Copy key</button><p id="msg" role="status"></p></section>
+<section class="g"><p>Send <b>/redeem YOUR-KEY</b> to <b>@YourBot</b> on Telegram to activate it.</p></section>
+</main>
+<div id="modal"><div class="g"><b id="title"></b><div id="full"></div><button class="main" id="next" disabled></button></div></div>
+<div class="g bar bot" id="botBar"></div>
+<script>
+const $=id=>document.getElementById(id);
+let id;try{id=localStorage.getItem("did")}catch{}
+if(!id){id=crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(36).slice(2);try{localStorage.setItem("did",id)}catch{}}
+let s={done:0,cooldownUntil:0,ads:{},wait:15},timer,shown={};
+async function api(p,b={}){const r=await fetch("/api/"+p,{method:"POST",body:JSON.stringify({deviceId:id,...b})});const d=await r.json();if(!r.ok)throw d;return d}
+// Each ad runs in its own sandboxed frame so it cannot touch your page
+function ad(box,code){const f=document.createElement("iframe");f.sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms";f.srcdoc='<body style="margin:0;display:grid;place-items:center">'+code;if(box.id==="full")f.style.height="100%";box.replaceChildren(f)}
+function banners(){for(const[n,el]of[["top","topBar"],["bottom","botBar"]]){const c=s.ads[n]||"";if(shown[n]===c)continue;shown[n]=c;$(el).style.display=c?"block":"none";if(c)ad($(el),c)}}
+function render(){
+ const left=s.cooldownUntil-Date.now(),a=$("act");
+ document.querySelectorAll(".dots i").forEach((d,i)=>d.classList.toggle("on",i<s.done||left>0));
+ $("copy").hidden=!$("key").textContent;
+ if(left>0){a.disabled=true;a.textContent="Next key in "+new Date(left).toISOString().slice(11,19);return}
+ a.disabled=false;a.textContent=s.done<3?"Watch ad "+(s.done+1)+" of 3":"Get key";
+}
+async function load(){try{s=await api("status");if(s.activeKey)$("key").textContent=s.activeKey;banners();render()}catch(e){$("msg").textContent=e.error||"Can't reach the server. Refresh to retry."}}
+$("act").onclick=async()=>{
+ $("act").disabled=true;$("msg").textContent="";
+ try{
+  if(s.done===3){const d=await api("claim-key");$("key").textContent=d.key;s.cooldownUntil=d.cooldownUntil;s.done=0;return render()}
+  await load();await api("step-start",{step:s.done+1});
+  $("title").textContent="Ad "+(s.done+1)+" of 3";ad($("full"),s.ads.full||"<p>Ad space</p>");$("modal").style.display="grid";
+  let n=s.wait;const b=$("next");b.disabled=true;b.textContent="Wait "+n+"s";
+  timer=setInterval(()=>{if(document.hidden)return;n--;b.textContent=n>0?"Wait "+n+"s":"Continue";if(n<=0){clearInterval(timer);b.disabled=false}},1000);
+ }catch(e){$("msg").textContent=e.error||"Something went wrong. Try again.";render()}
+};
+$("next").onclick=async()=>{$("next").disabled=true;try{s.done=(await api("step-complete",{step:s.done+1})).done}catch(e){$("msg").textContent=e.error}$("modal").style.display="none";$("full").replaceChildren();render()};
+$("copy").onclick=()=>navigator.clipboard.writeText($("key").textContent).then(()=>$("msg").textContent="Copied");
+setInterval(()=>{if(s.cooldownUntil){if(Date.now()>=s.cooldownUntil){s.cooldownUntil=0;$("key").textContent=""}render()}},1000);
+setInterval(()=>{if($("modal").style.display!=="grid")load()},30000);
+load();
+</script></body></html>
